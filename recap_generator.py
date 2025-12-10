@@ -49,123 +49,152 @@ Generate a detailed, engaging narrative section (2-4 paragraphs) based on this d
                     {"role": "user", "content": user_prompt}
                 ],
                 temperature=0.8,
-                max_tokens=1000
+                max_tokens=500  # Reduced from 1000 to save tokens
             )
             return response.choices[0].message.content.strip()
         except Exception as e:
             return f"[Error generating content: {e}]"
     
     def _format_data_for_ai(self, data: Dict) -> str:
-        """Format analysis data as a readable string for AI."""
-        import json
-        return json.dumps(data, indent=2)
+        """Format analysis data as a minimal summary string for AI."""
+        # Create a concise text summary instead of full JSON
+        summary_parts = []
+        
+        if "league_info" in data:
+            info = data["league_info"]
+            summary_parts.append(f"League: {info.get('name', 'Unknown')}, {info.get('total_teams', 0)} teams")
+        
+        if "power_rankings" in data:
+            rankings = data["power_rankings"]
+            if isinstance(rankings, list) and len(rankings) > 0:
+                top_3 = rankings[:3]
+                team_strs = [f"{r.get('team_name', 'Unknown')} ({r.get('wins', 0)}-{r.get('losses', 0)})" for r in top_3]
+                summary_parts.append(f"Top 3 teams: {', '.join(team_strs)}")
+        
+        if "biggest_blowouts" in data:
+            blowouts = data["biggest_blowouts"]
+            if isinstance(blowouts, list) and len(blowouts) > 0:
+                biggest = blowouts[0]
+                summary_parts.append(f"Biggest blowout: {biggest.get('winner', 'Unknown')} beat {biggest.get('loser', 'Unknown')} by {biggest.get('margin', 0):.1f} points in Week {biggest.get('week', '?')}")
+        
+        if "closest_games" in data:
+            closest = data["closest_games"]
+            if isinstance(closest, list) and len(closest) > 0:
+                game = closest[0]
+                summary_parts.append(f"Closest game: {game.get('winner', 'Unknown')} beat {game.get('loser', 'Unknown')} by {game.get('margin', 0):.1f} points in Week {game.get('week', '?')}")
+        
+        if "awards" in data:
+            awards = data["awards"]
+            if isinstance(awards, list):
+                award_strs = [f"{a.get('award', 'Unknown')} - {a.get('team', 'Unknown')}" for a in awards[:3]]
+                summary_parts.append(f"Notable awards: {', '.join(award_strs)}")
+        
+        return "\n".join(summary_parts) if summary_parts else "No summary data available"
     
     def generate_executive_summary(self, analysis: Dict) -> str:
         """Generate executive summary of the season."""
-        prompt = """Create an executive summary for this fantasy football season. 
-        Include the league name, number of teams, season highlights, and overall theme of the season."""
+        prompt = """Create a brief 2-paragraph executive summary for this fantasy football season. 
+        Include the league name, number of teams, and overall theme of the season."""
         
         data = {
             "league_info": analysis.get("league_info", {}),
-            "power_rankings": analysis.get("power_rankings", [])[:3],  # Top 3
-            "total_matchups": len(analysis.get("matchup_analysis", {}).get("all_matchups", [])),
+            "power_rankings": analysis.get("power_rankings", [])[:3],  # Top 3 only
         }
         
         return self._generate_section(prompt, data)
     
     def generate_best_moments(self, analysis: Dict) -> str:
         """Generate best moments section."""
-        prompt = """Create a "Best Moments" section highlighting the most exciting and impressive 
-        performances of the season. Focus on high-scoring games, impressive victories, and standout weeks."""
+        prompt = """Create a brief 2-paragraph "Best Moments" section highlighting the most exciting 
+        performances of the season. Focus on high-scoring games and impressive victories."""
         
         matchup_analysis = analysis.get("matchup_analysis", {})
         data = {
-            "highest_scoring_weeks": matchup_analysis.get("highest_scoring_weeks", [])[:5],
-            "biggest_blowouts": matchup_analysis.get("biggest_blowouts", [])[:3],
+            "biggest_blowouts": matchup_analysis.get("biggest_blowouts", [])[:2],  # Only top 2
         }
         
         return self._generate_section(prompt, data)
     
     def generate_worst_moments(self, analysis: Dict) -> str:
         """Generate worst moments section."""
-        prompt = """Create a "Worst Moments" section highlighting the most disappointing and 
-        heartbreaking moments of the season. Be humorous but empathetic about bad beats and tough losses."""
+        prompt = """Create a brief 2-paragraph "Worst Moments" section highlighting the most disappointing 
+        moments of the season. Be humorous but empathetic about bad beats."""
         
         matchup_analysis = analysis.get("matchup_analysis", {})
         data = {
-            "lowest_scoring_weeks": matchup_analysis.get("lowest_scoring_weeks", [])[:5],
-            "closest_games": matchup_analysis.get("closest_games", [])[:3],
+            "closest_games": matchup_analysis.get("closest_games", [])[:2],  # Only top 2
         }
         
         return self._generate_section(prompt, data)
     
     def generate_blowouts_and_close_calls(self, analysis: Dict) -> str:
         """Generate section on blowouts and close games."""
-        prompt = """Create a section about the biggest blowouts and closest games of the season. 
-        Highlight the most lopsided victories and the nail-biting finishes that came down to the wire."""
+        prompt = """Create a brief 2-paragraph section about the biggest blowouts and closest games. 
+        Highlight the most lopsided victories and nail-biting finishes."""
         
         matchup_analysis = analysis.get("matchup_analysis", {})
         data = {
-            "biggest_blowouts": matchup_analysis.get("biggest_blowouts", [])[:5],
-            "closest_games": matchup_analysis.get("closest_games", [])[:5],
+            "biggest_blowouts": matchup_analysis.get("biggest_blowouts", [])[:1],  # Only top 1
+            "closest_games": matchup_analysis.get("closest_games", [])[:1],  # Only top 1
         }
         
         return self._generate_section(prompt, data)
     
     def generate_power_rankings_summary(self, analysis: Dict) -> str:
         """Generate power rankings summary."""
-        prompt = """Create a power rankings summary that explains the final standings and 
-        analyzes each team's season. Discuss strengths, weaknesses, and what defined each team's year."""
+        prompt = """Create a brief 2-paragraph summary about the season's power rankings. 
+        Highlight the top teams and any surprising performances."""
         
         data = {
-            "power_rankings": analysis.get("power_rankings", []),
+            "power_rankings": analysis.get("power_rankings", [])[:5],  # Only top 5
         }
         
         return self._generate_section(prompt, data)
     
     def generate_waiver_wire_analysis(self, analysis: Dict) -> str:
         """Generate waiver wire steals and busts section."""
-        prompt = """Create a section analyzing waiver wire activity. Highlight the best pickups, 
-        biggest steals, and most impactful waiver claims of the season. Also mention any notable busts."""
+        prompt = """Create a brief 2-paragraph section about waiver wire activity. 
+        Highlight the most active teams and overall waiver activity level."""
         
+        transactions = analysis.get("transactions", {})
         data = {
-            "transactions": analysis.get("transactions", {}),
+            "total_waivers": transactions.get("total_waivers", 0),
+            "total_trades": transactions.get("total_trades", 0),
         }
         
         return self._generate_section(prompt, data)
     
     def generate_trade_analysis(self, analysis: Dict) -> str:
         """Generate trade grades and analysis."""
-        prompt = """Create a trade analysis section that grades the trades made during the season. 
-        Identify which trades were lopsided, which were genius moves, and which were fair. 
-        Be witty and entertaining in your analysis."""
+        prompt = """Create a brief 2-paragraph section about trades made during the season. 
+        Comment on trade activity level and any notable patterns."""
         
+        transactions = analysis.get("transactions", {})
+        trades = transactions.get("trades", [])
         data = {
-            "trades": analysis.get("transactions", {}).get("trades", []),
+            "total_trades": len(trades),
         }
         
         return self._generate_section(prompt, data)
     
     def generate_awards_ceremony(self, analysis: Dict) -> str:
         """Generate awards ceremony section."""
-        prompt = """Create an awards ceremony section that presents fun awards to each team. 
-        Include awards like "Luckiest Team", "Injury Plague Survivor", "Trade Troll", "Highest Scorer", 
-        "Most Consistent", etc. Make it entertaining and celebratory."""
+        prompt = """Create a brief 2-paragraph introduction to the awards ceremony. 
+        Set the tone for celebrating the season's achievements."""
         
         data = {
-            "awards": analysis.get("awards", []),
+            "awards": analysis.get("awards", [])[:3],  # Only top 3 awards
         }
         
         return self._generate_section(prompt, data)
     
     def generate_statistical_oddities(self, analysis: Dict) -> str:
         """Generate statistical oddities section."""
-        prompt = """Create a section highlighting weird and interesting statistical oddities from the season. 
-        Include unusual records, strange coincidences, and noteworthy statistical anomalies."""
+        prompt = """Create a brief 2-paragraph section about interesting statistical oddities from the season."""
         
+        oddities = analysis.get("statistical_oddities", [])
         data = {
-            "statistical_oddities": analysis.get("statistical_oddities", []),
-            "matchup_analysis": analysis.get("matchup_analysis", {}),
+            "statistical_oddities": oddities[:2] if oddities else [],  # Only top 2
         }
         
         return self._generate_section(prompt, data)
